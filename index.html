@@ -739,12 +739,12 @@
     };
     const combat = integer('domain-9', '搏斗', 5);
     const hpMax = combat < 2 ? 6 : combat < 4 ? 9 : 12;
-    attributes['命运点'] = { value: integer('fate', '命运点'), min: 0, pin: true, category: '资源' };
+    attributes['命运点'] = { value: integer('fate', '命运点'), min: 0, pin: true, color: '#b68a36', category: '资源' };
     attributes['生命损失'] = {
       value: integer('hpLoss', '生命损失', hpMax), min: 0, max: hpMax,
-      maxFormula: '搏斗 < 2 ? 6 : (搏斗 < 4 ? 9 : 12)', pin: true, category: '资源'
+      maxFormula: '搏斗 < 2 ? 6 : (搏斗 < 4 ? 9 : 12)', pin: true, color: '#b64e49', category: '资源'
     };
-    attributes['理智损失'] = { value: integer('sanLoss', '理智损失', 9), min: 0, max: 9, pin: true, category: '资源' };
+    attributes['理智损失'] = { value: integer('sanLoss', '理智损失', 9), min: 0, max: 9, pin: true, color: '#4b83bd', category: '资源' };
     names.forEach((domain, index) => {
       attributes[domain] = { value: integer('domain-' + index, domain, 5), min: 0, max: 5, category: '领域' };
     });
