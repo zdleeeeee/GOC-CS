@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>摆烂克苏鲁 角色卡</title>
+<style>
+  :root {
+    color-scheme: light;
+    font: 15px/1.45 "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #26372d;
+    background: #edf2e9;
+    --paper: #f8f7ee;
+    --ink: #26372d;
+    --accent: #305743;
+    --line: #aab6a2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  html, .character-list { scrollbar-width: none; }
+  html::-webkit-scrollbar, .character-list::-webkit-scrollbar { display: none; }
+  .tentacle-backdrop {
+    position: fixed; inset: auto 0 0; z-index: 0; width: 100%; height: min(78vh, 680px);
+    pointer-events: none; overflow: hidden;
+  }
+  .tentacle-backdrop canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  main {
+    --page-top: 18px; --page-bottom: 30px; --workspace-offset: 40px;
+    position: relative; z-index: 1; width: min(1280px, calc(100% - 28px));
+    margin: var(--page-top) auto var(--page-bottom);
+  }
+  h1, h2, p { margin: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .toolbar, .heading, .actions, .numbers, .section-heading { display: flex; align-items: center; gap: 10px; }
+  .toolbar, .section-heading { justify-content: space-between; }
+  .toolbar { color: var(--accent); padding: 0 2px 8px; }
+  .toolbar, .actions { flex-wrap: wrap; }
+  .actions { margin-left: auto; }
+  .toolbar button, .actions label, .character-list-heading button {
+    border: 1px solid #a6b89e; border-radius: 4px; padding: 3px 9px; background: #305743; color: #fff;
+  }
+  .frame {
+    border: 2px solid #466451; outline: 1.5px solid #a6b89e; border-radius: 10px;
+    background-color: var(--paper);
+  }
+  .portrait {
+    --portrait-border: 2px;
+    --portrait-radius: 10px;
+    --portrait-ratio: 2;
+    --portrait-inner-radius: calc(var(--portrait-radius) - var(--portrait-border));
+    position: relative; overflow: hidden; isolation: isolate; display: grid; place-items: center;
+    box-sizing: content-box; aspect-ratio: var(--portrait-ratio); border-width: var(--portrait-border);
+    border-radius: var(--portrait-radius); outline: none; background-clip: border-box;
+    background: repeating-linear-gradient(135deg, #42674c20 0 1px, transparent 3px 4px), #dbe7d7;
+  }
+  .portrait::after {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    border-radius: var(--portrait-inner-radius); box-shadow: inset 0 2px 7px #203b3266, inset 0 0 13px #203b322e;
+  }
+  .portrait img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; background: #edf2e9; }
+  .portrait img, .portrait::after { clip-path: inset(0 round var(--portrait-inner-radius)); }
+  .portrait, .actions label { cursor: pointer; }
+  .portrait:focus-within, .actions label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .portrait-default {
+    position: absolute; inset: 8% 0 0;
+    background:
+      radial-gradient(ellipse 25px 25px at 50% 33%, #a6b89e 98%, transparent 100%),
+      radial-gradient(ellipse 49px 47px at 50% 97%, #a6b89e 98%, transparent 100%),
+      radial-gradient(circle 61px at 50% 51%, #eef2e7 97%, transparent 100%);
+  }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sheet {
+    padding: 14px 16px 10px;
+    box-shadow: 0 8px 24px #203b322e, 0 2px 5px #203b321f;
+  }
+  .sheet, .character-sidebar {
+    background-color: #f4f0e4;
+    background-image: var(--linen-texture, none);
+    background-size: 256px 256px;
+  }
+  h1 { font-size: 19px; }
+  h2 { font-size: 15px; color: var(--accent); }
+  input, textarea { width: 100%; min-width: 0; }
+  input, textarea, select {
+    padding: 1px 3px; background: #fffdf7; border: 1px solid var(--line); border-radius: 3px;
+  }
+  textarea { display: block; min-height: 2em; line-height: 1.35; resize: none; overflow-y: hidden; }
+  .columns { display: grid; grid-template-columns: minmax(245px, 1fr) minmax(0, 2.35fr); gap: 22px; align-items: start; }
+  .profile { display: grid; gap: 9px; }
+  .profile > .portrait { display: grid; justify-self: stretch; align-self: start; min-width: 0; margin: 0; }
+  .profile :is(input, textarea), .notes textarea { color: var(--ink); font-weight: normal; }
+  .profile :is(#name, #appearance, #drive), .number-group input { background: transparent; border: 0; }
+  .profile :is(#name, #appearance, #drive)::placeholder { color: #647468; opacity: 1; }
+  .profile #name { color: #26372d; font-size: 26px; font-weight: 750; padding-bottom: 0; }
+  .profile #appearance, .profile #appearance + .print-value { color: #626e63; }
+  .profile #appearance { padding-top: 0; margin: -5px 0 5px 0; }
+  .drive-field { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: 3.2em; }
+  .drive-field :is(#drive, .print-value) {
+    min-height: 0; padding-block: 0; line-height: 1.35; text-align: center;
+  }
+  .drive-quote { color: #546b5d; font-weight: bold; }
+  .numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 5px 0; border-block: 2px solid var(--accent); }
+  .number-group { text-align: center; white-space: nowrap; }
+  .number-group + .number-group { border-left: 1px solid var(--line); }
+  .number-group label { display: block; font-weight: bold; color: var(--accent); font-size: 12px; }
+  .number-group input { width: 2.1em; text-align: center; font-size: 16px; font-weight: bold; }
+  .loss-value { display: flex; align-items: baseline; justify-content: center; gap: 2px; }
+  .loss-value input { width: 1.35em; padding: 0; line-height: inherit; text-align: center; }
+  .number-group span { font-size: 16px; font-weight: bold; opacity: .58; }
+  input[type=number] { appearance: textfield; }
+  input::-webkit-inner-spin-button { appearance: none; }
+  .section-heading { border-bottom: 1px solid var(--line); padding-bottom: 3px; margin-bottom: 6px; }
+  .radar { position: relative; width: min(100%, 310px); margin: 0 auto; }
+  #radar, #radarPrint { display: block; width: 100%; height: auto; }
+  #radarPrint { display: none; }
+  .domains { position: absolute; inset: 0; pointer-events: none; }
+  .domains label {
+    position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center;
+    flex-direction: column; gap: 1px; white-space: nowrap; font-size: 11px; font-weight: bold;
+  }
+  .domains select {
+    appearance: none; width: 1.8em; padding: 0; background-image: none;
+    text-align: center; text-align-last: center; cursor: pointer; pointer-events: auto;
+  }
+  .domains select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hint { color: #4e5d50; font-size: 11px; }
+  .card-sections { display: grid; gap: 10px; }
+  .trait-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .trait {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 3px;
+    border: 1.3px dotted var(--line); border-radius: 5px; padding: 2px 6px 6px;
+    background: #fffdf780;
+  }
+  .negative .trait { border-color: #806147a0; }
+  .trait input, .trait textarea { border-color: transparent; background: transparent; }
+  .trait input { grid-area: 1 / 1; font-weight: bold; border-bottom: 1px solid var(--line); border-radius: 0; text-align: center; }
+  .trait > div { grid-column: 1 / -1; }
+  .trait :is(textarea, .print-value) { font-size: 12px; }
+  .sheet :is(input:not([type="file"]), textarea):focus { outline: none; }
+  .notes textarea { background: transparent; border: 0; }
+  .notes :is(textarea, .print-value) { font-size: 12px; }
+  footer { margin-top: 7px; color: #4e5d50; font-size: 10px; }
+  footer a { color: inherit; }
+  .print-value { display: none; }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .sheet { animation: card-float 5s ease-in-out infinite; }
+    .sheet:focus-within { animation-play-state: paused; }
+    @keyframes card-float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+  }
+  @media screen and (max-width: 750px) {
+    .columns { grid-template-columns: minmax(210px, 1fr) minmax(0, 1.55fr); gap: 12px; }
+    .trait-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media screen and (max-width: 520px) {
+    .columns { grid-template-columns: 1fr; }
+    .trait-list { grid-template-columns: minmax(0, 1fr); }
+    .sheet { padding: 10px; }
+  }
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    :root { background: white; font-size: 12px; }
+    main { margin: 0; width: auto; }
+    .toolbar { color: var(--ink); padding-bottom: 5px; }
+    #saveStatus, .actions, .tentacle-backdrop, textarea { display: none; }
+    .profile > .portrait { box-sizing: border-box; aspect-ratio: auto; height: 31mm; }
+    .profile > .portrait:has(img:not([hidden])) { height: auto; }
+    .portrait img:not([hidden]) {
+      display: block; position: static; height: auto; max-height: 45mm;
+      object-fit: contain; clip-path: none; background: transparent;
+    }
+    #radar { display: none; }
+    #radarPrint { display: block; background: transparent; }
+    .sheet, .portrait { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 2.35fr); gap: 5mm; }
+    .trait, .numbers, .portrait, .radar { break-inside: avoid; }
+    .trait { grid-template-columns: minmax(0, 1fr); }
+    .print-value { display: block; min-height: 1.9em; padding: 1px 3px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); font-weight: normal; }
+    .profile .print-value:empty::before { content: attr(data-placeholder); color: #647468; }
+    .domains select { appearance: none; width: 1.5em; text-align: center; }
+  }
+  .workspace { display: grid; grid-template-columns: minmax(190px, 224px) minmax(0, 1fr); align-items: start; gap: 18px; }
+  .character-sidebar {
+    position: sticky; top: 12px; padding: 10px; min-width: 0;
+    display: flex; flex-direction: column;
+    max-height: max(0px, calc(100dvh - var(--page-top) - var(--workspace-offset) - var(--page-bottom)));
+  }
+  .character-list-heading { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+  .character-list-actions { display: flex; gap: 4px; }
+  .character-list-heading button { font-size: 12px; padding-inline: 6px; white-space: nowrap; }
+  .character-list-heading .delete-character {
+    background: #f7ede4; border-color: #bb9c86; color: #753f32;
+  }
+  .character-list { display: grid; align-content: start; gap: 7px; min-height: 0; overflow: auto; padding: 2px 3px 3px; }
+  .character-item {
+    position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: center; gap: 3px;
+    width: 100%; min-height: 72px; padding: 8px 10px; text-align: left; border: 1px solid #b3c0aa;
+    border-radius: 7px; color: var(--ink); background: linear-gradient(110deg, #fffdf75c, #d5e3d54d);
+  }
+  .character-item img {
+    position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; transform: translateX(16%); opacity: .36; mask-image: linear-gradient(90deg, transparent 0%, #0004 28%, #000 65%);
+  }
+  .character-item:hover { border-color: #67816c; background: linear-gradient(110deg, #fffdf77d, #c5d9c47d); }
+  .character-item[aria-current="true"] {
+    border-color: #3f7250;
+    background: linear-gradient(110deg, #d9e8d37d, #8db58c80);
+    box-shadow: inset 4px 0 #3f7250, 0 0 0 1px #3f725080, 0 2px 5px #30574326;
+  }
+  .character-item[aria-current="true"] .character-name { color: #224b35; }
+  .character-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .character-name { font-weight: 750; overflow-wrap: anywhere; }
+  .character-appearance {
+    color: #374a3d; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere;
+    display: -webkit-box; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .character-appearance:empty { display: none; }
+  @media screen and (max-width: 900px) {
+    .workspace { grid-template-columns: 1fr; gap: 12px; }
+    .character-sidebar { position: static; max-height: none; }
+    .character-list { grid-auto-flow: column; grid-auto-columns: minmax(152px, 38%); }
+  }
+  @media print {
+    .workspace { display: block; }
+    .character-sidebar { display: none; }
+  }
+  .crop-dialog {
+    width: min(460px, calc(100% - 24px)); padding: 15px; border: 2px solid var(--accent);
+    border-radius: 10px; background: var(--paper); color: var(--ink);
+  }
+  .crop-dialog::backdrop { background: #26372d80; }
+  .crop-preview { display: block; width: 100%; height: auto; margin: 8px 0; border-radius: 8px; }
+  .crop-controls { display: grid; gap: 4px; }
+  .crop-controls label { display: grid; grid-template-columns: 4em 1fr; align-items: center; }
+  .crop-controls input { accent-color: var(--accent); }
+  .crop-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; font-size: inherit; }
+  #echoisSubmit { background: #244a35; font-weight: bold; }
+  #echoisSubmit:disabled { opacity: .55; cursor: wait; }
+  .echois-mode .workspace { grid-template-columns: minmax(0, 1fr); }
+  .echois-mode .character-sidebar { display: none; }
+  .echois-mode main { width: min(1060px, calc(100% - 28px)); }
+  .echois-notice { margin-bottom: 9px; padding: 7px 10px; color: var(--ink); font-size: 12px; background: #fffdf7aa; border-radius: 5px; }
+  .echois-notice[data-error="true"] { color: #753f32; }
+  @media print { .echois-notice { display: none; } }
+</style>
+</head>
+<body>
+<div class="tentacle-backdrop" aria-hidden="true">
+  <canvas id="tentacles" width="1440" height="680"></canvas>
+</div>
+<main>
+  <header class="toolbar">
+    <h1>摆烂克苏鲁 角色卡</h1><small id="saveStatus" role="status"></small>
+    <div class="actions">
+      <label for="importFile">导入数据<input class="visually-hidden" id="importFile" type="file" accept=".json,application/json"></label>
+      <button id="export" type="button">导出数据</button>
+      <button id="print" type="button">打印</button>
+      <button id="echoisReset" type="button" hidden>清空草稿</button>
+      <button id="echoisSubmit" type="button" hidden>提交到回声岛</button>
+    </div>
+  </header>
+  <p id="echoisNotice" class="echois-notice" role="status" hidden></p>
+  <div class="workspace">
+    <aside class="character-sidebar frame" aria-labelledby="characterListTitle">
+      <div class="character-list-heading">
+        <h2 id="characterListTitle">角色列表</h2>
+        <div class="character-list-actions">
+          <button id="newCharacter" type="button" aria-label="新建角色">新建</button>
+          <button id="deleteCharacter" class="delete-character" type="button" aria-label="删除当前角色">删除</button>
+        </div>
+      </div>
+      <div id="characterList" class="character-list"></div>
+    </aside>
+  <article class="sheet frame">
+    <div class="columns">
+      <div class="profile">
+        <label class="portrait frame" for="portraitFile" title="点击更换头像">
+          <span id="portraitPlaceholder" class="portrait-default" aria-hidden="true"></span>
+          <img id="portraitImage" alt="角色头像" hidden>
+          <input class="visually-hidden" id="portraitFile" type="file" accept="image/*" aria-label="更换头像">
+        </label>
+        <input id="name" aria-label="姓名" placeholder="姓名">
+        <div><textarea id="appearance" aria-label="形象" placeholder="形象" rows="2"></textarea><span class="print-value" data-placeholder="形象"></span></div>
+        <section class="numbers" aria-label="角色资源">
+          <div class="number-group"><label for="fate">命运点</label><input id="fate" type="number" min="0" value="3"></div>
+          <div class="number-group"><label for="hpLoss">生命损失</label><div class="loss-value"><input id="hpLoss" type="number" min="0" max="6" value="0"><span>/ <output id="hpMax">6</output></span></div></div>
+          <div class="number-group"><label for="sanLoss">理智损失</label><div class="loss-value"><input id="sanLoss" type="number" min="0" max="9" value="0"><span>/ 9</span></div></div>
+        </section>
+        <div class="drive-field">
+          <span class="drive-quote" aria-hidden="true">「</span>
+          <div><textarea id="drive" aria-label="驱动力" placeholder="驱动力" rows="1"></textarea><span class="print-value" data-placeholder="驱动力"></span></div>
+          <span class="drive-quote" aria-hidden="true">」</span>
+        </div>
+        <section aria-labelledby="domainHeading">
+          <div class="section-heading"><h2 id="domainHeading">领域</h2><span class="hint">初始 3 / 2 / 2 / 1 / 1 / 1</span></div>
+          <div class="radar">
+            <canvas id="radar" width="600" height="470" aria-hidden="true"></canvas>
+            <img id="radarPrint" width="600" height="470" alt="">
+            <div id="domains" class="domains"></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="card-sections">
+        <section aria-labelledby="traitHeading">
+          <div class="section-heading"><h2 id="traitHeading">特征</h2></div>
+          <div id="traits" class="trait-list"></div>
+        </section>
+        <section class="negative" aria-labelledby="negativeHeading">
+          <div class="section-heading"><h2 id="negativeHeading">负面特征</h2></div>
+          <div id="negative" class="trait-list"></div>
+        </section>
+        <section class="notes" aria-labelledby="notesHeading">
+          <div class="section-heading"><h2 id="notesHeading"><label for="notes">其他</label></h2></div>
+          <textarea id="notes" rows="4"></textarea><span class="print-value"></span>
+        </section>
+      </div>
+    </div>
+    <footer>作者 <a href="https://zdleeeeee.github.io">Zed Lee</a> · 规则书 <a href="https://zdleeeeee.github.io/gog/works/%E6%91%86%E7%83%82%E5%85%8B%E8%8B%8F%E9%B2%81trpg/">《摆烂克苏鲁》</a> · 版权协议 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh">CC BY-NC-SA 4.0</a></footer>
+  </article>
+  </div>
+</main>
+<dialog id="cropDialog" class="crop-dialog" aria-labelledby="cropTitle">
+  <form method="dialog">
+    <h2 id="cropTitle">裁切头像</h2>
+    <canvas id="cropPreview" class="crop-preview" role="img" aria-label="裁切预览"></canvas>
+    <div class="crop-controls">
+      <label>缩放<input id="cropZoom" type="range" min="1" max="4" step="0.01" value="1"></label>
+      <label>左右<input id="cropX" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+      <label>上下<input id="cropY" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+    </div>
+    <footer><button value="cancel">取消</button><button id="applyCrop" type="button">应用裁切</button></footer>
+  </form>
+</dialog>
+<script>
+  const names = ['调查', '文化', '社交', '医疗', '技术', '生存', '意志', '移动', '射击', '搏斗'];
+  const groups = { traits: '特征', negative: '负面特征' };
+  const params = new URLSearchParams(location.search);
+  const echois = params.has('channelId') || params.has('relay') || params.has('stateId');
+  const echoisChannel = params.get('channelId');
+  const echoisState = params.get('stateId');
+  const echoisRule = params.get('ruleId') || 'default';
+  const echoisDraftKey = 'goc-cs-echois-draft-v1:' + encodeURIComponent(echoisRule) +
+    (echoisState ? ':edit:' + encodeURIComponent(echoisState) : ':create');
+  const storageKey = echois ? echoisDraftKey : 'fate-zed-characters-v1';
+  let echoisEndpoint = null;
+  let echoisReady = false;
+  let echoisSubmitted = false;
+  let echoisSubmitting = false;
+  let echoisPortraitRef = '';
+  const portraitPrefix = 'goc-cs-echois-portrait-v1:';
+  if (echois) {
+    try {
+      const endpoint = new URL(params.get('relay'));
+      if (endpoint.protocol === 'https:' &&
+          (endpoint.hostname === 'echois.fun' || endpoint.hostname.endsWith('.echois.fun')) &&
+          !endpoint.username && !endpoint.password && echoisChannel) echoisEndpoint = endpoint;
+    } catch {
+      // Missing or invalid URL; the submit button stays disabled.
+    }
+  }
+  const singleCardKey = 'fate-zed-investigator-sheet-v2';
+  const legacyKey = 'fate-zed-investigator-sheet-v1';
+  const byId = id => document.getElementById(id);
+  const options = [0, 1, 2, 3, 4, 5].map(level => '<option>' + level + '</option>').join('');
+  const radar = byId('radar');
+  let renderedRadar = '';
+  function axisPoint(index, scale) {
+    const angle = index * 2 * Math.PI / names.length - Math.PI / 2;
+    const distance = 145 * scale;
+    return [radar.width / 2 + Math.cos(angle) * distance, radar.height / 2 + Math.sin(angle) * distance];
+  }
+
+  byId('domains').innerHTML = names.map((name, index) => {
+    const [x, y] = axisPoint(index, 1.36);
+    return '<label style="left:' + x * 100 / radar.width + '%;top:' + y * 100 / radar.height +
+      '%">' + name + '<select id="domain-' + index + '">' + options + '</select></label>';
+  }).join('');
+  const fields = document.querySelectorAll('.sheet input[id]:not([type="file"]), .sheet select, .sheet textarea[id]');
+  const defaultFields = Object.fromEntries(Array.from(fields, field => [field.id, field.value]));
+  let portrait = '';
+  let roster = { active: 0, cards: [] };
+  let characterRevision = 0;
+
+  function blankCard() {
+    return { fields: { ...defaultFields }, traits: [], negative: [], portrait: '' };
+  }
+
+  function loadRoster() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      if (Array.isArray(stored?.cards) && stored.cards.length) return stored;
+      if (echois) return { active: 0, cards: [blankCard()] };
+      const previous = JSON.parse(localStorage.getItem(singleCardKey) || 'null');
+      if (previous) return { active: 0, cards: [previous] };
+      const legacy = JSON.parse(localStorage.getItem(legacyKey) || '{}');
+      const card = blankCard();
+      for (const id of Object.keys(card.fields)) {
+        if (typeof legacy[id] === 'string') card.fields[id] = legacy[id];
+      }
+      for (const group of Object.keys(groups)) {
+        for (let index = 1; index <= 3; index++) {
+          const prefix = group + '-' + index;
+          const name = legacy[prefix + '-name'] || '';
+          const effect = legacy[prefix + '-effect'] || '';
+          const level = legacy[prefix + '-level'];
+          if (name || effect) card[group].push([level ? (name + ' ' + level + '级').trim() : name, effect]);
+        }
+      }
+      return { active: 0, cards: [card] };
+    } catch {
+      byId('saveStatus').textContent = '本地保存不可用';
+      return { active: 0, cards: [blankCard()] };
+    }
+  }
+
+  const traitSlots = 6;
+  const archivedTraits = {};
+
+  function renderTrait(group, name = '', effect = '') {
+    const row = document.createElement('div');
+    row.className = 'trait';
+    row.innerHTML =
+      '<input aria-label="' + groups[group] + '名称">' +
+      '<div><textarea rows="3" aria-label="' + groups[group] + '内容"></textarea><span class="print-value"></span></div>';
+    row.querySelector('input').value = name;
+    row.querySelector('textarea').value = effect;
+    byId(group).append(row);
+  }
+
+  function loadTraits(group, rows) {
+    byId(group).replaceChildren();
+    archivedTraits[group] = rows.slice(traitSlots);
+    for (let index = 0; index < traitSlots; index++) {
+      renderTrait(group, ...(rows[index] || []));
+    }
+  }
+
+  function drawRadar(values) {
+    const signature = values.join(',');
+    if (signature === renderedRadar) return;
+    const ctx = radar.getContext('2d');
+    if (!ctx) return;
+    function polygon(scales) {
+      ctx.beginPath();
+      scales.forEach((scale, index) => {
+        const [x, y] = axisPoint(index, scale);
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+    }
+    ctx.clearRect(0, 0, radar.width, radar.height);
+    ctx.strokeStyle = '#9daa96';
+    ctx.lineWidth = 1.4;
+    for (let level = 0; level <= 5; level++) {
+      polygon(names.map(() => (level + 1) / 6));
+      ctx.stroke();
+    }
+    for (const index of names.keys()) {
+      ctx.beginPath();
+      ctx.moveTo(...axisPoint(index, 0));
+      ctx.lineTo(...axisPoint(index, 1));
+      ctx.stroke();
+    }
+    polygon(values.map(value => (value + 1) / 6));
+    ctx.fillStyle = '#30574344';
+    ctx.fill();
+    ctx.strokeStyle = '#305743';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    byId('radarPrint').src = radar.toDataURL('image/png');
+    renderedRadar = signature;
+  }
+
+  function fitTextareas() {
+    for (const area of document.querySelectorAll('textarea')) {
+      area.style.height = '';
+      if (area.offsetHeight === 0) continue;
+      const borders = area.offsetHeight - area.clientHeight;
+      area.style.height = Math.max(area.offsetHeight, area.scrollHeight + borders) + 'px';
+    }
+  }
+
+  function updateCard() {
+    const values = names.map((_, index) => Number(byId('domain-' + index).value));
+    const combat = values[9];
+    const max = combat < 2 ? 6 : combat < 4 ? 9 : 12;
+    byId('hpMax').textContent = max;
+    byId('hpLoss').max = max;
+    drawRadar(values);
+    fitTextareas();
+    for (const area of document.querySelectorAll('textarea')) {
+      area.nextElementSibling.textContent = area.value;
+    }
+  }
+
+  function cardData() {
+    const data = { fields: Object.fromEntries(Array.from(fields, field => [field.id, field.value])), portrait };
+    for (const group of Object.keys(groups)) {
+      const visibleRows = Array.from(byId(group).children, row => [row.querySelector('input').value, row.querySelector('textarea').value]);
+      data[group] = visibleRows.concat(archivedTraits[group]);
+    }
+    return data;
+  }
+
+  function characterName(card, index) {
+    return card.fields.name?.trim() || '未命名角色 ' + (index + 1);
+  }
+
+  function updateCharacterList() {
+    const list = byId('characterList');
+    while (list.children.length > roster.cards.length) list.lastElementChild.remove();
+    while (list.children.length < roster.cards.length) {
+      const index = list.children.length;
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'character-item';
+      item.innerHTML = '<img alt="" hidden><span class="character-name"></span><span class="character-appearance"></span>';
+      item.addEventListener('click', () => selectCharacter(index));
+      list.append(item);
+    }
+    roster.cards.forEach((card, index) => {
+      const item = list.children[index];
+      const [image, name, appearance] = item.children;
+      const heading = characterName(card, index);
+      const description = card.fields.appearance?.trim() || '';
+      if (name.textContent !== heading) name.textContent = heading;
+      if (appearance.textContent !== description) appearance.textContent = description;
+      if (card.portrait) {
+        if (image.getAttribute('src') !== card.portrait) image.src = card.portrait;
+      } else if (image.hasAttribute('src')) {
+        image.removeAttribute('src');
+      }
+      image.hidden = !card.portrait;
+      item.setAttribute('aria-current', String(index === roster.active));
+    });
+  }
+
+  function saveCard() {
+    updateCard();
+    roster.cards[roster.active] = cardData();
+    updateCharacterList();
+    if (!echois || echoisReady) persistRoster(roster);
+  }
+
+  function persistRoster(data) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(data));
+      byId('saveStatus').textContent = '已保存到本浏览器';
+      return true;
+    } catch {
+      byId('saveStatus').textContent = '本地保存失败，请导出当前角色';
+      return false;
+    }
+  }
+
+  function showCard(data) {
+    for (const field of fields) field.value = data.fields[field.id] ?? defaultFields[field.id];
+    for (const group of Object.keys(groups)) loadTraits(group, data[group] || []);
+    portrait = data.portrait || '';
+    showPortrait();
+    updateCard();
+  }
+
+  function selectCharacter(next) {
+    if (next === roster.active) return;
+    roster.cards[roster.active] = cardData();
+    roster.active = next;
+    characterRevision++;
+    showCard(roster.cards[next]);
+    saveCard();
+  }
+
+  byId('newCharacter').addEventListener('click', () => {
+    roster.cards[roster.active] = cardData();
+    roster.active = roster.cards.push(blankCard()) - 1;
+    characterRevision++;
+    showCard(roster.cards[roster.active]);
+    saveCard();
+    byId('name').focus();
+  });
+
+  byId('deleteCharacter').addEventListener('click', () => {
+    const name = characterName(cardData(), roster.active);
+    if (!window.confirm('删除「' + name + '」？此操作无法撤销。')) return;
+    const cards = roster.cards.filter((_, index) => index !== roster.active);
+    if (cards.length === 0) cards.push(blankCard());
+    const next = { active: Math.min(roster.active, cards.length - 1), cards };
+    if (!persistRoster(next)) return;
+    roster = next;
+    characterRevision++;
+    showCard(roster.cards[roster.active]);
+    updateCharacterList();
+  });
+
+  function showPortrait() {
+    const img = byId('portraitImage');
+    if (portrait) img.src = portrait;
+    else img.removeAttribute('src');
+    img.hidden = !portrait;
+    byId('portraitPlaceholder').hidden = !!portrait;
+  }
+
+  const cropDialog = byId('cropDialog');
+  const cropPreview = byId('cropPreview');
+  let cropImage = null;
+
+  function drawCrop() {
+    const { width, height } = cropPreview;
+    const zoom = Number(byId('cropZoom').value);
+    const scale = Math.max(width / cropImage.naturalWidth, height / cropImage.naturalHeight) * zoom;
+    const scaledWidth = cropImage.naturalWidth * scale;
+    const scaledHeight = cropImage.naturalHeight * scale;
+    const left = (width - scaledWidth) * Number(byId('cropX').value);
+    const top = (height - scaledHeight) * Number(byId('cropY').value);
+    const ctx = cropPreview.getContext('2d');
+    ctx.fillStyle = '#edf2e9';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(cropImage, left, top, scaledWidth, scaledHeight);
+  }
+
+  byId('portraitFile').addEventListener('change', event => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (!file) return;
+    const revision = characterRevision;
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      if (characterRevision !== revision || cropDialog.open) return;
+      cropImage = image;
+      const frame = document.querySelector('.portrait');
+      cropPreview.width = 720;
+      const ratio = Number(getComputedStyle(frame).getPropertyValue('--portrait-ratio'));
+      cropPreview.height = Math.round(cropPreview.width / ratio);
+      byId('cropZoom').value = '1';
+      byId('cropX').value = byId('cropY').value = '0.5';
+      drawCrop();
+      cropDialog.showModal();
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      byId('saveStatus').textContent = '无法读取这张图片';
+    };
+    image.src = url;
+  });
+
+  for (const id of ['cropZoom', 'cropX', 'cropY']) byId(id).addEventListener('input', drawCrop);
+  cropDialog.addEventListener('close', () => {
+    cropImage = null;
+  });
+  byId('applyCrop').addEventListener('click', () => {
+    if (!cropImage) return;
+    portrait = cropPreview.toDataURL('image/jpeg', 0.82);
+    echoisPortraitRef = '';
+    cropDialog.close();
+    showPortrait();
+    saveCard();
+  });
+
+  byId('export').addEventListener('click', () => {
+    const data = { format: '摆烂克苏鲁', version: 1, ...cardData() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const name = byId('name').value.trim().replace(/[<>:"/\|?*\x00-\x1f]/g, '_');
+    link.href = url;
+    link.download = (name ? '摆烂克苏鲁-' + name : '摆烂克苏鲁-角色卡') + '.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  function validCard(data) {
+    if (!['摆烂克苏鲁', 'FATE-Zed'].includes(data?.format) || data.version !== 1 || !data.fields) return false;
+    for (const field of fields) {
+      const value = data.fields[field.id];
+      if (typeof value !== 'string') return false;
+      if (field.id.startsWith('domain-') && !/^[0-5]$/.test(value)) return false;
+    }
+    for (const group of Object.keys(groups)) {
+      if (!Array.isArray(data[group]) || !data[group].every(row =>
+        Array.isArray(row) && row.length === 2 && row.every(value => typeof value === 'string')
+      )) return false;
+    }
+    return typeof data.portrait === 'string' &&
+      (data.portrait === '' || /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(data.portrait));
+  }
+
+  byId('importFile').addEventListener('change', async event => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (!file) return;
+    const revision = characterRevision;
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+      if (!validCard(data)) throw new Error('Invalid card');
+    } catch {
+      byId('saveStatus').textContent = '无法导入，请选择从角色卡导出的 JSON';
+      return;
+    }
+    if (characterRevision !== revision) return;
+    echoisPortraitRef = '';
+    showCard(data);
+    saveCard();
+  });
+
+  function echoisMessage(message, error = false) {
+    const notice = byId('echoisNotice');
+    notice.textContent = message;
+    notice.dataset.error = String(error);
+  }
+
+  function echoisResult(card, portraitRef = '') {
+    const { fields: values } = card;
+    const name = values.name.trim();
+    if (!name) throw new Error('请填写角色姓名。');
+    const attributes = {};
+    const scope = {};
+    const textField = (key, value) => {
+      if (!value.trim()) return;
+      if (value.length > 10000) throw new Error(key + '超过回声岛的 10000 字符限制。');
+      scope[key] = value;
+    };
+    const integer = (id, label, max = null) => {
+      const raw = values[id];
+      const value = Number(raw);
+      if (!raw.trim() || !Number.isSafeInteger(value) || value < 0 || (max !== null && value > max)) {
+        throw new Error(label + '需要填写有效整数' + (max === null ? '。' : '（0–' + max + '）。'));
+      }
+      return value;
+    };
+    const combat = integer('domain-9', '搏斗', 5);
+    const hpMax = combat < 2 ? 6 : combat < 4 ? 9 : 12;
+    attributes['命运点'] = { value: integer('fate', '命运点'), min: 0, pin: true, category: '资源' };
+    attributes['生命损失'] = {
+      value: integer('hpLoss', '生命损失', hpMax), min: 0, max: hpMax,
+      maxFormula: '搏斗 < 2 ? 6 : (搏斗 < 4 ? 9 : 12)', pin: true, category: '资源'
+    };
+    attributes['理智损失'] = { value: integer('sanLoss', '理智损失', 9), min: 0, max: 9, pin: true, category: '资源' };
+    names.forEach((domain, index) => {
+      attributes[domain] = { value: integer('domain-' + index, domain, 5), min: 0, max: 5, category: '领域' };
+    });
+    textField('形象', values.appearance);
+    textField('驱动力', values.drive);
+    textField('其他', values.notes);
+    for (const [group, label] of Object.entries(groups)) {
+      const content = card[group]
+        .filter(([title, description]) => title.trim() || description.trim())
+        .map(([title, description]) => [title.trim(), description.trim()].filter(Boolean).join('：'))
+        .join('\n\n');
+      textField(label, content);
+    }
+    const result = {
+      type: 'echoisland-character-result',
+      version: 1,
+      name,
+      attributes,
+      quickDice: [{ name: '命运骰（4dF）', dice: '4d3-8' }],
+      scope,
+      creatorState: {
+        format: '摆烂克苏鲁', version: 1,
+        fields: { ...values }, traits: card.traits, negative: card.negative,
+        portrait: '', portraitRef
+      }
+    };
+    if (JSON.stringify(result).length > 102400) throw new Error('角色数据超过回声岛的 100 KB 限制，请缩短文本。');
+    return result;
+  }
+
+  function storeEchoisPortrait(card) {
+    if (!card.portrait) return '';
+    try {
+      if (!echoisPortraitRef) echoisPortraitRef = crypto.randomUUID();
+      localStorage.setItem(portraitPrefix + echoisPortraitRef, card.portrait);
+      return echoisPortraitRef;
+    } catch {
+      return '';
+    }
+  }
+
+  async function restoreEchoisCharacter() {
+    const endpoint = new URL(echoisEndpoint);
+    endpoint.searchParams.set('channelId', echoisState);
+    const response = await fetch(endpoint, { cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!response.ok) throw new Error('恢复失败（HTTP ' + response.status + '）。');
+    const body = await response.json();
+    if (!body.data) throw new Error('回声岛未返回角色存档。');
+    const state = typeof body.data === 'string' ? JSON.parse(body.data) : body.data;
+    if (!validCard(state)) throw new Error('角色存档格式不兼容。');
+    echoisPortraitRef = typeof state.portraitRef === 'string' && /^[a-f0-9-]{36}$/i.test(state.portraitRef)
+      ? state.portraitRef : '';
+    if (echoisPortraitRef) {
+      try {
+        const localPortrait = localStorage.getItem(portraitPrefix + echoisPortraitRef);
+        if (localPortrait && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(localPortrait)) state.portrait = localPortrait;
+      } catch {
+        // Character data can still be restored without a locally saved portrait.
+      }
+    }
+    return state;
+  }
+
+  async function startEchois() {
+    document.body.classList.add('echois-mode');
+    byId('echoisNotice').hidden = false;
+    const submit = byId('echoisSubmit');
+    submit.hidden = false;
+    submit.disabled = true;
+    if (!echoisEndpoint) {
+      echoisMessage('回声岛连接参数不完整或无效，请从回声岛重新打开角色卡。', true);
+      return;
+    }
+    if (echoisState) {
+      echoisMessage('正在恢复回声岛角色存档…');
+      const sheet = document.querySelector('.sheet');
+      sheet.inert = true;
+      byId('importFile').disabled = true;
+      try {
+        const state = await restoreEchoisCharacter();
+        roster = { active: 0, cards: [state] };
+        showCard(state);
+        updateCharacterList();
+      } catch (error) {
+        echoisMessage(error.message + ' 请从回声岛重新打开后重试。', true);
+        return;
+      } finally {
+        sheet.inert = false;
+        byId('importFile').disabled = false;
+      }
+    }
+    echoisReady = true;
+    byId('echoisReset').hidden = !!echoisState;
+    submit.disabled = false;
+    echoisMessage((echoisState ? '已恢复角色，可以继续编辑。' : '回声岛车卡模式，编辑内容会保存在本浏览器。') +
+      ' 头像仅保存在本地，提交到回声岛的是角色数值与文字资料。');
+    saveCard();
+  }
+
+  byId('echoisReset').addEventListener('click', () => {
+    if (!echoisReady || echoisState || echoisSubmitting || echoisSubmitted) return;
+    if (!window.confirm('清空回声岛当前车卡草稿？')) return;
+    characterRevision++;
+    echoisPortraitRef = '';
+    roster = { active: 0, cards: [blankCard()] };
+    showCard(roster.cards[0]);
+    saveCard();
+    echoisMessage('已清空当前草稿，可以创建新角色。');
+  });
+
+  byId('echoisSubmit').addEventListener('click', async () => {
+    if (!echoisReady || echoisSubmitting || echoisSubmitted) return;
+    const submit = byId('echoisSubmit');
+    const card = cardData();
+    let result;
+    try {
+      result = echoisResult(card);
+      result.creatorState.portraitRef = storeEchoisPortrait(card);
+      if (JSON.stringify(result).length > 102400) throw new Error('角色数据超过回声岛的 100 KB 限制。');
+    } catch (error) {
+      echoisMessage(error.message, true);
+      return;
+    }
+    echoisSubmitting = true;
+    submit.disabled = true;
+    echoisMessage('正在发送角色资料…');
+    saveCard();
+    try {
+      const response = await fetch(echoisEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        referrerPolicy: 'no-referrer',
+        body: JSON.stringify({ channelId: echoisChannel, data: JSON.stringify(result) })
+      });
+      if (!response.ok) {
+        const info = await response.json().catch(() => ({}));
+        throw new Error('提交失败（HTTP ' + response.status + '）' + (typeof info.error === 'string' ? '：' + info.error : ''));
+      }
+      echoisSubmitted = true;
+      submit.textContent = '已发送';
+      byId('echoisReset').disabled = true;
+      echoisMessage('角色资料已发送，请返回回声岛查看校验与保存结果。当前页面仍可导出角色。');
+      // Keep the local draft so a rejected submission can be recovered.
+    } catch (error) {
+      echoisMessage(error.message + ' 请确认回声岛窗口仍在等待，再试一次。', true);
+    } finally {
+      echoisSubmitting = false;
+      submit.disabled = echoisSubmitted;
+    }
+  });
+
+  function applyLinenTexture() {
+    const size = 256;
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = size;
+    const ctx = tile.getContext('2d');
+    if (!ctx) return;
+
+    let seed = 5273;
+    function random() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    for (const direction of ['weft', 'warp']) {
+      ctx.save();
+      if (direction === 'warp') ctx.transform(0, 1, 1, 0, 0, 0);
+      for (let row = 3; row < size - 3; row += 2.5 + random() * 1.6) {
+        for (let x = -22 + random() * 18; x < size; x += 13 + random() * 12) {
+          if (random() < 0.025) continue;
+          const length = 23 + random() * 12;
+          const y = row + (random() - 0.5) * 0.65;
+          const fade = (1 + Math.cos(2 * Math.PI * (x + 2 * y) / size)) / 2;
+          const opacity = (0.105 + random() * 0.055) * (0.83 + fade * 0.17);
+          const bend = (random() - 0.5) * 0.9;
+          const width = 0.50 + random() ** 2 * 0.60;
+          const fiber = random() < 0.3 ? '255, 252, 239' : '86, 73, 50';
+          ctx.lineWidth = width;
+          for (const offset of [-size, 0, size]) {
+            const left = x + offset;
+            if (left + length < 0 || left > size) continue;
+            const ink = ctx.createLinearGradient(left, y, left + length, y);
+            ink.addColorStop(0, 'rgba(' + fiber + ', 0)');
+            ink.addColorStop(0.15, 'rgba(' + fiber + ', ' + opacity + ')');
+            ink.addColorStop(0.77, 'rgba(' + fiber + ', ' + opacity * 0.82 + ')');
+            ink.addColorStop(1, 'rgba(' + fiber + ', 0)');
+            ctx.strokeStyle = ink;
+            ctx.beginPath();
+            ctx.moveTo(left, y);
+            ctx.quadraticCurveTo(left + length * 0.43, y + bend, left + length, y + bend * 0.24);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    for (let fleck = 0; fleck < 350; fleck++) {
+      const x = random() * size;
+      const y = random() * size;
+      ctx.fillStyle = random() < 0.45 ? '#fffdf34d' : '#5d4e3512';
+      ctx.fillRect(x, y, 0.4 + random() * 0.65, 0.35 + random() * 0.65);
+    }
+
+    document.querySelector('main').style.setProperty('--linen-texture', 'url("' + tile.toDataURL('image/png') + '")');
+  }
+
+  function drawBackdrop() {
+    const shapes = [
+      'M -30 680 C 24 615 70 580 85 508 C 99 442 72 407 46 376 C 13 338 1 292 15 247 C 31 193 84 164 116 195 C 139 217 123 256 99 254 C 81 252 79 231 90 222 C 88 240 105 243 110 226 C 115 211 99 203 85 210 C 57 222 47 256 54 286 C 66 339 127 346 150 417 C 180 511 144 616 127 680 Z',
+      'M 102 680 C 146 630 207 596 221 542 C 232 500 197 469 207 432 C 216 398 253 377 277 394 C 295 407 289 430 272 433 C 282 422 276 412 267 413 C 244 413 238 429 239 447 C 241 475 270 482 281 524 C 295 581 262 630 248 680 Z',
+      'M -130 680 L -130 410 C -82 413 -27 429 0 445 C 18 470 40 467 52 449 C 61 435 59 420 48 410 C 67 413 79 438 75 461 C 69 500 32 520 30 568 C 28 611 54 648 69 680 Z',
+      'M 250 680 C 277 657 306 642 325 613 C 339 590 343 562 335 543 C 354 558 365 593 354 620 C 348 638 339 658 335 680 Z'
+    ];
+    const colors = ['#60856f29', '#60856f23', '#55776420', '#60856f19'];
+    const canvas = byId('tentacles');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const paths = shapes.map(shape => new Path2D(shape));
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    let lastDraw = -Infinity;
+
+    function paintSide(right, sway) {
+      // Anchor the roots before drawing, so the viewport clips the moving paths, not a pre-cropped bitmap.
+      ctx.save();
+      ctx.translate(right ? canvas.width : 0, canvas.height);
+      ctx.scale(right ? -1 : 1, right ? 0.82 : 1);
+      ctx.transform(1, 0, sway * 0.105, 1 + sway * 0.05, 0, 0);
+      ctx.translate(0, -canvas.height);
+      paths.forEach((path, index) => {
+        ctx.fillStyle = colors[index];
+        ctx.fill(path);
+      });
+      ctx.restore();
+    }
+
+    function paint(left, right) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      paintSide(false, left);
+      paintSide(true, right);
+    }
+
+    function animate(time) {
+      if (time - lastDraw >= 30) {
+        paint(Math.cos(time * Math.PI / 11000), Math.cos((time + 6000) * Math.PI / 15000));
+        lastDraw = time;
+      }
+      frame = requestAnimationFrame(animate);
+    }
+
+    function updateMotion() {
+      cancelAnimationFrame(frame);
+      paint(0, 0);
+      if (!reducedMotion.matches) frame = requestAnimationFrame(animate);
+    }
+
+    reducedMotion.addEventListener('change', updateMotion);
+    updateMotion();
+  }
+
+  function fitCharacterSidebar() {
+    const main = document.querySelector('main');
+    const workspace = document.querySelector('.workspace');
+    main.style.setProperty('--workspace-offset', workspace.offsetTop + 'px');
+  }
+
+  const toolbarObserver = new ResizeObserver(fitCharacterSidebar);
+  toolbarObserver.observe(document.querySelector('.toolbar'));
+  window.addEventListener('resize', fitCharacterSidebar);
+  fitCharacterSidebar();
+
+  applyLinenTexture();
+  drawBackdrop();
+  roster = loadRoster();
+  if (!roster.cards[roster.active]) roster.active = 0;
+  showCard(roster.cards[roster.active]);
+  updateCharacterList();
+  byId('print').addEventListener('click', async () => {
+    const images = [byId('radarPrint'), byId('portraitImage')].filter(img => img.getAttribute('src'));
+    await Promise.allSettled(images.map(img => img.decode()));
+    window.print();
+  });
+  document.querySelector('.sheet').addEventListener('input', saveCard);
+  window.addEventListener('resize', fitTextareas);
+  window.addEventListener('afterprint', fitTextareas);
+  window.addEventListener('beforeprint', updateCard);
+  if (echois) startEchois();
+</script>
+</body>
+</html>
