@@ -1046,9 +1046,16 @@
   if (!roster.cards[roster.active]) roster.active = 0;
   showCard(roster.cards[roster.active]);
   updateCharacterList();
+  const pageTitle = document.title;
+  function setPrintTitle() {
+    const name = byId('name').value.trim().replace(/[<>:"/\|?*\x00-\x1f]/g, '_');
+    document.title = '摆烂克苏鲁-' + (name || '角色卡');
+  }
+
   byId('print').addEventListener('click', async () => {
     const images = [byId('radarPrint'), byId('portraitImage')].filter(img => img.getAttribute('src'));
     await Promise.allSettled(images.map(img => img.decode()));
+    setPrintTitle();
     window.print();
   });
   document.querySelector('.sheet').addEventListener('input', event => {
@@ -1062,8 +1069,14 @@
     saveCard();
   });
   window.addEventListener('resize', fitTextareas);
-  window.addEventListener('afterprint', fitTextareas);
-  window.addEventListener('beforeprint', updateCard);
+  window.addEventListener('afterprint', () => {
+    document.title = pageTitle;
+    fitTextareas();
+  });
+  window.addEventListener('beforeprint', () => {
+    setPrintTitle();
+    updateCard();
+  });
   if (echois) startEchois();
 </script>
 </body>
