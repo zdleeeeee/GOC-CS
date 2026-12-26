@@ -22,14 +22,14 @@ HTML 定义固定界面和输入栏，CSS 负责视觉样式、响应式布局�
 ```json
 {
   "format": "摆烂克苏鲁",
-  "version": 1,
+  "version": 2,
   "fields": {
     "name": "示例调查员",
     "appearance": "一名研究古代遗址的考古学家",
     "drive": "揭开古老遗址的秘密",
     "fate": "3",
-    "hpLoss": "0",
-    "sanLoss": "0",
+    "hp": "6",
+    "san": "9",
     "domain-0": "2",
     "domain-1": "3",
     "domain-2": "1",
@@ -69,7 +69,7 @@ HTML 定义固定界面和输入栏，CSS 负责视觉样式、响应式布局�
 
 新增具有唯一 ID 的输入框后，`fields` 和 `defaultFields` 的自动收集机制会将它纳入读取、保存及恢复。注意当前导入校验要求所有字段存在，因此给已有版本新增字段时，应同时考虑旧数据迁移。
 
-独立版存档的 localStorage 键为 `fate-zed-characters-v1`，同时兼容更早的单角色存档及 FATE-Zed JSON 格式。回声岛模式使用独立的 `goc-cs-echois-draft-v1:` 前缀，按关联规则和创建/再编辑状态区分草稿，避免覆盖独立版角色库。
+独立版存档的 localStorage 键为 `fate-zed-characters-v1`，同时兼容更早的单角色存档及 FATE-Zed JSON 格式。版本 2 使用 hp、san 表示剩余资源，读取旧存档时 migrateResources() 会将原 hpLoss、sanLoss 转换为上限减去损失量。回声岛模式使用独立的 `goc-cs-echois-draft-v1:` 前缀，按关联规则和创建/再编辑状态区分草稿，避免覆盖独立版角色库。
 
 ## 3. 规则与界面
 
@@ -79,12 +79,12 @@ HTML 定义固定界面和输入栏，CSS 负责视觉样式、响应式布局�
 | --- | --- |
 | 十项领域及排列顺序 | `names` |
 | 领域等级 0–5 | `options`、`validCard()`、`echoisResult()` |
-| 命运点初始值 3，理智损失上限 9 | HTML `.numbers`、`echoisResult()` |
-| 生命损失上限 6／9／12，由搏斗等级决定 | `updateCard()`、`echoisResult()` |
+| 命运点初始值 3，理智值初始值及上限 9 | HTML `.numbers`、`echoisResult()` |
+| 生命值上限 6／9／12，由搏斗等级决定 | `updateCard()`、`echoisResult()` |
 | 特征与负面特征各六格 | `groups`、`traitSlots`、`loadTraits()` |
 | 快速骰掷 4dF | `echoisResult()` 的 quickDice |
 
-生命上限由搏斗等级决定，0–1 级为 6，2–3 级为 9，4–5 级为 12。修改派生属性时，界面计算与回声岛提交的数值和公式需要同步修改。
+生命上限由搏斗等级决定，0–1 级为 6，2–3 级为 9，4–5 级为 12。生命值和理智值初始为满值，受到伤害或恐惧时减少。累计损失量等于上限减去当前值。修改搏斗等级时，仅当当前生命值超过新的上限时，将生命值降至该上限。修改派生属性时，界面计算与回声岛提交的数值和公式需要同步修改。
 
 当前允许编辑已成长的角色，提交时检查各项数值范围。初始领域分配方案展示在界面上，由玩家自行遵守。
 
@@ -128,8 +128,8 @@ HTML 定义固定界面和输入栏，CSS 负责视觉样式、响应式布局�
       "color": "#b68a36",
       "category": "资源"
     },
-    "生命损失": {
-      "value": 0,
+    "生命值": {
+      "value": 6,
       "min": 0,
       "max": 6,
       "maxFormula": "搏斗 < 2 ? 6 : (搏斗 < 4 ? 9 : 12)",
@@ -137,8 +137,8 @@ HTML 定义固定界面和输入栏，CSS 负责视觉样式、响应式布局�
       "color": "#b64e49",
       "category": "资源"
     },
-    "理智损失": {
-      "value": 0,
+    "理智值": {
+      "value": 9,
       "min": 0,
       "max": 9,
       "pin": true,
@@ -164,7 +164,7 @@ HTML 定义固定界面和输入栏，CSS 负责视觉样式、响应式布局�
 
 实际结果额外包含完整的 `creatorState`，其结构与角色导出的 JSON 基本相同，包含字段、特征、负面特征及本地头像引用。
 
-- `attributes` 负责可编辑的数值属性。min、max 用于取值限制，pin 控制置顶，color 控制属性颜色，category 控制分类。maxFormula 使生命损失上限随搏斗变化。
+- `attributes` 负责可编辑的数值属性。min、max 用于取值限制，pin 控制置顶，color 控制属性颜色，category 控制分类。maxFormula 使生命值上限随搏斗变化。
 - `scope` 负责形象、驱动力、其他，以及合并为文本后的特征和负面特征。
 - `quickDice` 提供快捷掷骰。4d3-8 与 4dF 的概率分布等价，完整的检定逻辑可由回声岛上的自定义指令负责。
 - `creatorState` 保留原始表单结构，用于审卡与再编辑。

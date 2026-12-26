@@ -105,8 +105,8 @@
   .number-group + .number-group { border-left: 1px solid var(--line); }
   .number-group label { display: block; font-weight: bold; color: var(--accent); font-size: 12px; }
   .number-group input { width: 2.1em; text-align: center; font-size: 16px; font-weight: bold; }
-  .loss-value { display: flex; align-items: baseline; justify-content: center; gap: 2px; }
-  .loss-value input { width: 1.35em; padding: 0; line-height: inherit; text-align: center; }
+  .resource-value { display: flex; align-items: baseline; justify-content: center; gap: 2px; }
+  .resource-value input { width: 1.35em; padding: 0; line-height: inherit; text-align: center; }
   .number-group span { font-size: 16px; font-weight: bold; opacity: .58; }
   input[type=number] { appearance: textfield; }
   input::-webkit-inner-spin-button { appearance: none; }
@@ -286,8 +286,8 @@
         <div><textarea id="appearance" aria-label="形象" placeholder="形象" rows="2"></textarea><span class="print-value" data-placeholder="形象"></span></div>
         <section class="numbers" aria-label="角色资源">
           <div class="number-group"><label for="fate">命运点</label><input id="fate" type="number" min="0" value="3"></div>
-          <div class="number-group"><label for="hpLoss">生命损失</label><div class="loss-value"><input id="hpLoss" type="number" min="0" max="6" value="0"><span>/ <output id="hpMax">6</output></span></div></div>
-          <div class="number-group"><label for="sanLoss">理智损失</label><div class="loss-value"><input id="sanLoss" type="number" min="0" max="9" value="0"><span>/ 9</span></div></div>
+          <div class="number-group"><label for="hp">生命值</label><div class="resource-value"><input id="hp" type="number" min="0" max="6" value="6"><span>/ <output id="hpMax">6</output></span></div></div>
+          <div class="number-group"><label for="san">理智值</label><div class="resource-value"><input id="san" type="number" min="0" max="9" value="9"><span>/ 9</span></div></div>
         </section>
         <div class="drive-field">
           <span class="drive-quote" aria-hidden="true">「</span>
@@ -385,6 +385,22 @@
   let roster = { active: 0, cards: [] };
   let characterRevision = 0;
 
+  function healthMaximum(combat) {
+    return combat < 2 ? 6 : combat < 4 ? 9 : 12;
+  }
+
+  function migrateResources(values) {
+    const max = healthMaximum(Number(values['domain-9'] || 0));
+    for (const [current, loss, limit] of [['hp', 'hpLoss', max], ['san', 'sanLoss', 9]]) {
+      if (typeof values[current] !== 'string' && typeof values[loss] === 'string') {
+        const amount = values[loss].trim() === '' ? 0 : Number(values[loss]);
+        values[current] = String(Number.isFinite(amount) ? Math.max(0, Math.min(limit, limit - amount)) : limit);
+      }
+      delete values[loss];
+    }
+    return values;
+  }
+
   function blankCard() {
     return { fields: { ...defaultFields }, traits: [], negative: [], portrait: '' };
   }
@@ -392,11 +408,17 @@
   function loadRoster() {
     try {
       const stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
-      if (Array.isArray(stored?.cards) && stored.cards.length) return stored;
+      if (Array.isArray(stored?.cards) && stored.cards.length) {
+        for (const card of stored.cards) migrateResources(card.fields);
+        return stored;
+      }
       if (echois) return { active: 0, cards: [blankCard()] };
       const previous = JSON.parse(localStorage.getItem(singleCardKey) || 'null');
-      if (previous) return { active: 0, cards: [previous] };
-      const legacy = JSON.parse(localStorage.getItem(legacyKey) || '{}');
+      if (previous) {
+        migrateResources(previous.fields);
+        return { active: 0, cards: [previous] };
+      }
+      const legacy = migrateResources(JSON.parse(localStorage.getItem(legacyKey) || '{}'));
       const card = blankCard();
       for (const id of Object.keys(card.fields)) {
         if (typeof legacy[id] === 'string') card.fields[id] = legacy[id];
@@ -488,9 +510,9 @@
   function updateCard() {
     const values = names.map((_, index) => Number(byId('domain-' + index).value));
     const combat = values[9];
-    const max = combat < 2 ? 6 : combat < 4 ? 9 : 12;
+    const max = healthMaximum(combat);
     byId('hpMax').textContent = max;
-    byId('hpLoss').max = max;
+    byId('hp').max = max;
     drawRadar(values);
     fitTextareas();
     for (const area of document.querySelectorAll('textarea')) {
@@ -664,7 +686,7 @@
   });
 
   byId('export').addEventListener('click', () => {
-    const data = { format: '摆烂克苏鲁', version: 1, ...cardData() };
+    const data = { format: '摆烂克苏鲁', version: 2, ...cardData() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -678,7 +700,8 @@
   });
 
   function validCard(data) {
-    if (!['摆烂克苏鲁', 'FATE-Zed'].includes(data?.format) || data.version !== 1 || !data.fields) return false;
+    if (!['摆烂克苏鲁', 'FATE-Zed'].includes(data?.format) || ![1, 2].includes(data.version) || !data.fields) return false;
+    migrateResources(data.fields);
     for (const field of fields) {
       const value = data.fields[field.id];
       if (typeof value !== 'string') return false;
@@ -738,13 +761,13 @@
       return value;
     };
     const combat = integer('domain-9', '搏斗', 5);
-    const hpMax = combat < 2 ? 6 : combat < 4 ? 9 : 12;
+    const hpMax = healthMaximum(combat);
     attributes['命运点'] = { value: integer('fate', '命运点'), min: 0, pin: true, color: '#b68a36', category: '资源' };
-    attributes['生命损失'] = {
-      value: integer('hpLoss', '生命损失', hpMax), min: 0, max: hpMax,
+    attributes['生命值'] = {
+      value: integer('hp', '生命值', hpMax), min: 0, max: hpMax,
       maxFormula: '搏斗 < 2 ? 6 : (搏斗 < 4 ? 9 : 12)', pin: true, color: '#b64e49', category: '资源'
     };
-    attributes['理智损失'] = { value: integer('sanLoss', '理智损失', 9), min: 0, max: 9, pin: true, color: '#4b83bd', category: '资源' };
+    attributes['理智值'] = { value: integer('san', '理智值', 9), min: 0, max: 9, pin: true, color: '#4b83bd', category: '资源' };
     names.forEach((domain, index) => {
       attributes[domain] = { value: integer('domain-' + index, domain, 5), min: 0, max: 5, category: '领域' };
     });
@@ -766,7 +789,7 @@
       quickDice: [{ name: '命运骰（4dF）', dice: '4d3-8' }],
       scope,
       creatorState: {
-        format: '摆烂克苏鲁', version: 1,
+        format: '摆烂克苏鲁', version: 2,
         fields: { ...values }, traits: card.traits, negative: card.negative,
         portrait: '', portraitRef
       }
@@ -1028,7 +1051,16 @@
     await Promise.allSettled(images.map(img => img.decode()));
     window.print();
   });
-  document.querySelector('.sheet').addEventListener('input', saveCard);
+  document.querySelector('.sheet').addEventListener('input', event => {
+    if (event.target.id === 'domain-9') {
+      const hp = byId('hp');
+      const nextMax = healthMaximum(Number(event.target.value));
+      if (hp.value !== '' && Number(hp.value) > nextMax) {
+        hp.value = String(nextMax);
+      }
+    }
+    saveCard();
+  });
   window.addEventListener('resize', fitTextareas);
   window.addEventListener('afterprint', fitTextareas);
   window.addEventListener('beforeprint', updateCard);
