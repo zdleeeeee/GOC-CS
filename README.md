@@ -104,12 +104,12 @@ HTML 定义固定界面和输入栏，CSS 负责视觉样式、响应式布局�
 
 | 参数 | 含义 |
 | --- | --- |
-| `channelId` | 角色结果回传通道 |
+| `channelId` | 角色结果回传通道，GM 审卡时省略 |
 | `relay` | HTTP Relay 端点 |
 | `ruleId` | 关联的规则 ID，可选 |
 | `stateId` | 审卡或再编辑时的状态恢复通道，可选 |
 
-页面只接受 echois.fun 及其子域名的 HTTPS Relay 地址。普通访问自动使用独立模式。回声岛模式会隐藏角色列表、显示提交按钮及草稿状态。
+页面只接受 echois.fun 及其子域名的 HTTPS Relay 地址，且要求 channelId 与 stateId 至少存在一个。普通访问自动使用独立模式。回声岛模式会隐藏角色列表。带 channelId 的链接可编辑和提交，仅带 stateId 的有效链接进入 GM 审卡模式，读取角色并只读展示，隐藏提交、导入和草稿清空功能。
 
 ### 提交协议
 
@@ -184,7 +184,7 @@ JSON.stringify({
 
 新建角色时，页面从当前规则对应的本地草稿恢复；用户每次修改都会自动保存。草稿可以手动清空。
 
-再编辑时，`restoreEchoisCharacter()` 向 Relay 发送 GET 请求，将 stateId 作为 channelId 查询参数；验证返回的 creatorState 后，用 `showCard()` 恢复表单。服务器返回的状态优先，恢复失败时禁止提交。
+再编辑或 GM 审卡时，`restoreEchoisCharacter()` 向 Relay 发送 GET 请求，将 stateId 作为 channelId 查询参数；验证返回的 creatorState 后，用 `showCard()` 恢复表单。服务器返回的状态优先，恢复失败时禁止提交。GM 审卡不会读取或写入本地角色草稿，也不会向 Relay 发送 POST 请求。
 
 平台的提交包最大为 102400 个字符，scope 中单个字符串最大为 10000 个字符。当前通过 `storeEchoisPortrait()` 将 JPEG 保存在本地，再把随机生成的 portraitRef 写入 creatorState。换浏览器后仍可恢复角色文本和数值，本地保存的头像需要重新提供。当前公开模板协议没有自动将图片转为回声岛立绘差分的字段。
 
@@ -213,6 +213,6 @@ npx -y @echois/cli@latest template guide
 - 独立访问时新建、切换、删除角色，刷新页面恢复角色和头像，并完成一次 JSON 导出再导入。
 - 数值变化时雷达图和派生属性计算同步，长文本自动增高，窄屏及打印预览显示正确。
 - 从回声岛打开模板，修改角色后关闭并重新打开，检查草稿恢复。
-- 提交一张测试角色，核对属性、颜色、分组、公式、文本和快捷骰；随后使用回声岛的再编辑入口，确认 creatorState 恢复正确。
+- 提交一张测试角色，核对属性、颜色、分组、公式、文本和快捷骰；随后使用回声岛的再编辑入口，确认 creatorState 恢复正确。使用 GM 审卡链接（relay、stateId、ruleId，无 channelId）验证角色可正常读取，表单只读且提交按钮隐藏。
 
 平台模板的公开、私密及送审操作在回声岛网页中完成。

@@ -241,6 +241,9 @@
   #echoisSubmit:disabled { opacity: .55; cursor: wait; }
   .echois-mode .workspace { grid-template-columns: minmax(0, 1fr); }
   .echois-mode .character-sidebar { display: none; }
+  .echois-review label[for="importFile"] { display: none; }
+  .echois-review .portrait, .echois-review .domains select { cursor: default; }
+  .echois-review .domains select:disabled { opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; }
   .echois-mode main { width: min(1060px, calc(100% - 28px)); }
   .echois-notice { margin-bottom: 9px; padding: 7px 10px; color: var(--ink); font-size: 12px; background: #fffdf7aa; border-radius: 5px; }
   .echois-notice[data-error="true"] { color: #753f32; }
@@ -342,6 +345,7 @@
   const echois = params.has('channelId') || params.has('relay') || params.has('stateId');
   const echoisChannel = params.get('channelId');
   const echoisState = params.get('stateId');
+  const echoisReview = Boolean(echoisState && !echoisChannel);
   const echoisRule = params.get('ruleId') || 'default';
   const echoisDraftKey = 'goc-cs-echois-draft-v1:' + encodeURIComponent(echoisRule) +
     (echoisState ? ':edit:' + encodeURIComponent(echoisState) : ':create');
@@ -357,7 +361,7 @@
       const endpoint = new URL(params.get('relay'));
       if (endpoint.protocol === 'https:' &&
           (endpoint.hostname === 'echois.fun' || endpoint.hostname.endsWith('.echois.fun')) &&
-          !endpoint.username && !endpoint.password && echoisChannel) echoisEndpoint = endpoint;
+          !endpoint.username && !endpoint.password && (echoisChannel || echoisState)) echoisEndpoint = endpoint;
     } catch {
       // Missing or invalid URL; the submit button stays disabled.
     }
@@ -406,6 +410,7 @@
   }
 
   function loadRoster() {
+    if (echoisReview) return { active: 0, cards: [blankCard()] };
     try {
       const stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
       if (Array.isArray(stored?.cards) && stored.cards.length) {
@@ -563,6 +568,7 @@
   }
 
   function saveCard() {
+    if (echoisReview) return;
     updateCard();
     roster.cards[roster.active] = cardData();
     updateCharacterList();
@@ -831,18 +837,34 @@
     return state;
   }
 
+  function setReviewReadOnly() {
+    for (const control of document.querySelectorAll('.sheet input, .sheet textarea, .sheet select')) {
+      if (control.tagName === 'SELECT' || control.type === 'file') {
+        control.disabled = true;
+      } else {
+        control.readOnly = true;
+      }
+    }
+    byId('importFile').disabled = true;
+    document.querySelector('.portrait').removeAttribute('title');
+  }
+
   async function startEchois() {
     document.body.classList.add('echois-mode');
     byId('echoisNotice').hidden = false;
     const submit = byId('echoisSubmit');
-    submit.hidden = false;
+    submit.hidden = echoisReview;
     submit.disabled = true;
+    if (echoisReview) {
+      document.body.classList.add('echois-review');
+      setReviewReadOnly();
+    }
     if (!echoisEndpoint) {
       echoisMessage('回声岛连接参数不完整或无效，请从回声岛重新打开角色卡。', true);
       return;
     }
     if (echoisState) {
-      echoisMessage('正在恢复回声岛角色存档…');
+      echoisMessage(echoisReview ? '正在读取待审角色…' : '正在恢复回声岛角色存档…');
       const sheet = document.querySelector('.sheet');
       sheet.inert = true;
       byId('importFile').disabled = true;
@@ -856,8 +878,13 @@
         return;
       } finally {
         sheet.inert = false;
-        byId('importFile').disabled = false;
+        if (echoisReview) setReviewReadOnly();
+        else byId('importFile').disabled = false;
       }
+    }
+    if (echoisReview) {
+      echoisMessage('GM 审卡模式 · 只读展示');
+      return;
     }
     echoisReady = true;
     byId('echoisReset').hidden = !!echoisState;
@@ -879,7 +906,7 @@
   });
 
   byId('echoisSubmit').addEventListener('click', async () => {
-    if (!echoisReady || echoisSubmitting || echoisSubmitted) return;
+    if (!echoisChannel || !echoisReady || echoisSubmitting || echoisSubmitted) return;
     const submit = byId('echoisSubmit');
     const card = cardData();
     let result;
@@ -1059,6 +1086,7 @@
     window.print();
   });
   document.querySelector('.sheet').addEventListener('input', event => {
+    if (echoisReview) return;
     if (event.target.id === 'domain-9') {
       const hp = byId('hp');
       const nextMax = healthMaximum(Number(event.target.value));
